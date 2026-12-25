@@ -39,8 +39,10 @@ impl Detector {
                         .is_some_and(is_license_file)
             })
             .filter_map(|entry| {
-                let contents = fs::read_to_string(entry).unwrap_or_default();
-                self.analyze(&contents)
+                // Older license files may not be UTF-8, e.g. an accented
+                // name in Latin-1.
+                let contents = fs::read(entry).unwrap_or_default();
+                self.analyze(&String::from_utf8_lossy(&contents))
             })
             .collect::<Vec<_>>();
 
@@ -106,6 +108,14 @@ mod test {
         let detector = Detector::new()?;
         let license = detector.detect(Path::new("."), None)?;
         assert_eq!(license, vec!["MIT"]);
+        Ok(())
+    }
+
+    #[test]
+    fn test_detect_license_that_is_not_utf8() -> Result<()> {
+        let detector = Detector::new()?;
+        let license = detector.detect(Path::new("tests/fixtures/license/latin1"), None)?;
+        assert_eq!(license, vec!["ISC"]);
         Ok(())
     }
 
